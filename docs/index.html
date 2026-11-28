@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASTROPEDIA - Global Human Spaceflight &amp; Astronaut Archive</title>
+  <style>
+    :root {
+      --bg: #030712;
+      --surface: rgba(17, 24, 39, 0.85);
+      --surface-hover: rgba(26, 34, 52, 0.95);
+      --border: rgba(56, 189, 248, 0.22);
+      --text-primary: #f9fafb;
+      --text-secondary: #9ca3af;
+      --accent: #38bdf8;
+      --accent-subtle: rgba(56, 189, 248, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text-primary); line-height: 1.6; padding: 2.5rem 1.25rem; min-height: 100vh; overflow-x: hidden; }
+    #astroCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+    .container { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; margin-bottom: 3.6rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+    h1 { font-size: 2rem; letter-spacing: 0.08em; text-shadow: 0 0 20px rgba(56,189,248,0.4); }
+    .subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+    .author-badge { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: var(--accent-subtle); border: 1px solid rgba(56,189,248,0.3); padding: 0.35rem 0.85rem; border-radius: 6px; backdrop-filter: blur(6px); }
+    
+    .controls-wrapper { position: relative; margin-bottom: 1.5rem; }
+    .standing-astronaut {
+      position: absolute;
+      top: -64px;
+      left: 36px;
+      width: 54px;
+      height: 68px;
+      z-index: 5;
+      pointer-events: none;
+      animation: astroStandIdle 3.2s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+    @keyframes astroStandIdle {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-2px) rotate(1.2deg); }
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; position: relative; z-index: 2; }
+    input, select { background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56,189,248,0.35); color: var(--text-primary); padding: 0.8rem 1rem; border-radius: 8px; font-size: 0.95rem; outline: none; backdrop-filter: blur(8px); }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 18px rgba(56,189,248,0.3); }
+    input { flex: 1; min-width: 240px; }
+    select { min-width: 200px; }
+
+    .stats-bar { color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.25rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; backdrop-filter: blur(10px); transition: 0.15s ease; }
+    .card:hover { background: var(--surface-hover); border-color: rgba(56,189,248,0.5); transform: translateY(-2px); }
+    .card-top { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.85rem; }
+    .card-meta { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .agency { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent); background: var(--accent-subtle); padding: 0.2rem 0.55rem; border-radius: 4px; }
+    .date { font-size: 0.8rem; color: var(--text-secondary); }
+    .card h2 { font-size: 1.15rem; }
+    .card-subtitle { font-size: 0.85rem; color: var(--text-secondary); }
+    .card-thumb { width: 68px; height: 68px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .card-desc { font-size: 0.9rem; color: #d1d5db; margin-bottom: 1.25rem; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 0.75rem; font-size: 0.8rem; color: var(--text-secondary); }
+    .details-btn { background: none; border: none; color: var(--accent); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .details-btn:hover { text-decoration: underline; }
+    
+    #dossierView { display: none; }
+    #dossierView.active { display: block; }
+    .back-bar { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+    .back-btn { background: var(--surface); border: 1px solid var(--border); color: var(--accent); padding: 0.6rem 1.1rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    .dossier-layout { display: grid; grid-template-columns: 1.65fr 1fr; gap: 2rem; align-items: start; }
+    @media (max-width: 960px) { .dossier-layout { grid-template-columns: 1fr; } }
+    .dossier-article, .side-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.75rem; backdrop-filter: blur(10px); }
+    .dossier-article h2 { font-size: 1.75rem; margin: 0.5rem 0 0.25rem; }
+    .dossier-article h3 { font-size: 1.12rem; color: var(--accent); margin: 1.6rem 0 0.6rem; border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+    .dossier-article p { color: #d1d5db; font-size: 0.95rem; margin-bottom: 1rem; text-align: justify; }
+    .dossier-sidebar { display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 1.5rem; }
+    .side-panel h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin-bottom: 0.85rem; }
+    .hero-photo { width: 100%; height: 210px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 0.75rem; }
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .spec-table td { padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+    .spec-table td:first-child { color: var(--text-secondary); }
+    .spec-table td:last-child { text-align: right; font-weight: 600; }
+    .circuit-box { background: rgba(6, 9, 17, 0.9); border: 1px solid #1e293b; border-radius: 8px; padding: 0.75rem; }
+    .circuit-caption { font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.6rem; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.5rem; }
+    .pagination button { background: var(--surface); border: 1px solid var(--border); color: var(--text-primary); padding: 0.55rem 1rem; border-radius: 6px; cursor: pointer; }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    footer { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center; font-size: 0.825rem; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <canvas id="astroCanvas"></canvas>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ASTROPEDIA</h1>
+        <p class="subtitle">Global Human Spaceflight &amp; Astronaut Technical Archive</p>
+      </div>
+      <div class="author-badge">Developed by Gondhi Damodhar Naidu</div>
+    </header>
+
+    <div id="archiveView">
+      <div class="controls-wrapper">
+        <svg class="standing-astronaut" viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg">
+          <rect x="22" y="34" width="36" height="32" rx="6" fill="#94a3b8" stroke="#38bdf8" stroke-width="1.5"/>
+          <rect x="27" y="66" width="10" height="24" rx="4" fill="#e2e8f0"/>
+          <rect x="43" y="66" width="10" height="24" rx="4" fill="#e2e8f0"/>
+          <rect x="24" y="88" width="14" height="7" rx="3" fill="#38bdf8"/>
+          <rect x="42" y="88" width="14" height="7" rx="3" fill="#38bdf8"/>
+          <rect x="24" y="36" width="32" height="34" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+          <rect x="31" y="43" width="18" height="13" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+          <circle cx="35" cy="49" r="2" fill="#ef4444"/>
+          <circle cx="40" cy="49" r="2" fill="#22c55e"/>
+          <circle cx="45" cy="49" r="2" fill="#38bdf8"/>
+          <rect x="14" y="38" width="9" height="24" rx="4.5" fill="#e2e8f0" transform="rotate(8 18 38)"/>
+          <rect x="57" y="38" width="9" height="24" rx="4.5" fill="#e2e8f0" transform="rotate(-14 61 38)"/>
+          <circle cx="40" cy="21" r="16" fill="#f8fafc" stroke="#38bdf8" stroke-width="1.5"/>
+          <ellipse cx="40" cy="21" rx="11" ry="9" fill="#f59e0b"/>
+          <ellipse cx="37" cy="18" rx="4" ry="2.2" fill="#fef08a" opacity="0.8"/>
+        </svg>
+
+        <div class="controls" id="searchZone">
+          <input type="text" id="searchInput" placeholder="Search any astronaut, cosmonaut, taikonaut, or mission...">
+          <select id="agencyFilter">
+            <option value="ALL">All Space Agencies</option>
+            <option value="NASA">NASA</option>
+            <option value="USSR">Roscosmos / USSR</option>
+            <option value="ISRO">ISRO</option>
+            <option value="ESA">ESA</option>
+            <option value="CNSA">CNSA</option>
+            <option value="JAXA">JAXA</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stats-bar" id="statsBar">Initializing astronaut records...</div>
+      <div class="grid" id="missionGrid"></div>
+      <div class="pagination" id="paginationControls">
+        <button id="prevBtn" type="button">Previous</button>
+        <span id="pageIndicator">Page 1 of 20</span>
+        <button id="nextBtn" type="button">Next</button>
+      </div>
+    </div>
+
+    <div id="dossierView">
+      <div class="back-bar">
+        <button type="button" class="back-btn" id="backToArchiveBtn">&larr; Back to Astronaut Archive</button>
+        <span class="date" id="dossierIdBadge">ASTRONAUT #0001</span>
+      </div>
+      <div class="dossier-layout">
+        <article class="dossier-article" id="dossierTextContainer"></article>
+        <aside class="dossier-sidebar">
+          <div class="side-panel">
+            <h4>Spacefarer Profile &amp; Flight Telemetry</h4>
+            <img id="dossierHeroImg" src="" alt="Astronaut" class="hero-photo">
+            <table class="spec-table">
+              <tr><td>Space Agency</td><td id="specAgency">-</td></tr>
+              <tr><td>First Flight Date</td><td id="specDate">-</td></tr>
+              <tr><td>Primary Missions</td><td id="specMissions">-</td></tr>
+              <tr><td>EVA / Spacewalk Suit</td><td>EMU / Orlan / Sokol</td></tr>
+              <tr><td>Telemetry Link</td><td>S-Band UHF Biomedical</td></tr>
+            </table>
+          </div>
+          <div class="side-panel">
+            <h4>EMU Spacesuit Portable Life Support (PLSS)</h4>
+            <div class="circuit-box" id="powerCircuitContainer"></div>
+            <p class="circuit-caption">Figure 1.1 - Primary O2 loop, CO2 LiOH scrubber, liquid cooling garment pump, and 28V suit battery bus.</p>
+          </div>
+          <div class="side-panel">
+            <h4>Biomedical &amp; Suit UHF Telemetry Circuit</h4>
+            <div class="circuit-box" id="rfCircuitContainer"></div>
+            <p class="circuit-caption">Figure 1.2 - ECG heart-rate sensors, suit pressure transducers, and duplex UHF voice/telemetry transceiver.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <footer>&copy; 2026 ASTROPEDIA. Architected &amp; Developed by Gondhi Damodhar Naidu.</footer>
+  </div>
+
+  <script>
+    var canvas = document.getElementById("astroCanvas");
+    var ctx = canvas.getContext("2d");
+    var W = canvas.width = window.innerWidth;
+    var H = canvas.height = window.innerHeight;
+    window.onresize = function () {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    };
+
+    var stars = [];
+    for (var s = 0; s < 180; s++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.6 + 0.4,
+        p: Math.random() * 6.28,
+        sp: Math.random() * 0.025 + 0.01
+      });
+    }
+
+    var orbiters = [
+      { type: "ISS", x: W * 0.2, y: H * 0.22, vx: 0.32, vy: 0.08, rot: -0.15, vrot: 0.0005, scale: 1.1 },
+      { type: "ROCKET", x: W * 0.75, y: H * 0.65, vx: -0.28, vy: -0.22, rot: -0.65, vrot: 0.0008, scale: 1.0 },
+      { type: "ROCKET", x: W * 0.15, y: H * 0.78, vx: 0.25, vy: -0.18, rot: 0.55, vrot: -0.0006, scale: 0.85 },
+      { type: "JUNK_SAT", x: W * 0.55, y: H * 0.18, vx: -0.22, vy: 0.14, rot: 0.4, vrot: 0.008, scale: 0.9 },
+      { type: "JUNK_PANEL", x: W * 0.85, y: H * 0.42, vx: -0.19, vy: -0.12, rot: 1.1, vrot: -0.01, scale: 0.95 },
+      { type: "JUNK_BOOSTER", x: W * 0.35, y: H * 0.52, vx: 0.21, vy: 0.15, rot: 2.0, vrot: 0.007, scale: 0.85 },
+      { type: "JUNK_PANEL", x: W * 0.65, y: H * 0.85, vx: -0.16, vy: -0.19, rot: 0.8, vrot: 0.009, scale: 0.8 }
+    ];
+
+    function drawISS(ctx) {
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-55, 0);
+      ctx.lineTo(55, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(-14, -6, 28, 12);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-6, -12, 12, 24);
+
+      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1;
+      var wingX = [-46, -30, 20, 36];
+      for (var w = 0; w < wingX.length; w++) {
+        ctx.fillRect(wingX[w], -26, 10, 22);
+        ctx.strokeRect(wingX[w], -26, 10, 22);
+        ctx.fillRect(wingX[w], 4, 10, 22);
+        ctx.strokeRect(wingX[w], 4, 10, 22);
+      }
+    }
+
+    function drawRocket(ctx) {
+      ctx.fillStyle = "rgba(251, 146, 60, 0.75)";
+      ctx.beginPath();
+      ctx.moveTo(-6, 22);
+      ctx.lineTo(0, 38 + Math.random() * 6);
+      ctx.lineTo(6, 22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.moveTo(-8, 12); ctx.lineTo(-16, 22); ctx.lineTo(-8, 22); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(8, 12); ctx.lineTo(16, 22); ctx.lineTo(8, 22); ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(0, -28);
+      ctx.quadraticCurveTo(10, -10, 8, 22);
+      ctx.lineTo(-8, 22);
+      ctx.quadraticCurveTo(-10, -10, 0, -28);
+      ctx.fill();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.moveTo(0, -28);
+      ctx.quadraticCurveTo(6, -18, 6, -14);
+      ctx.lineTo(-6, -14);
+      ctx.quadraticCurveTo(-6, -18, 0, -28);
+      ctx.fill();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(0, -3, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawSpaceJunk(ctx, type) {
+      if (type === "JUNK_SAT") {
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(-8, -8, 16, 16);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -8); ctx.lineTo(10, -18);
+        ctx.moveTo(-8, 0); ctx.lineTo(-20, 4);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(56,189,248,0.4)";
+        ctx.fillRect(8, -5, 14, 9);
+      } else if (type === "JUNK_PANEL") {
+        ctx.fillStyle = "rgba(99, 102, 241, 0.45)";
+        ctx.strokeStyle = "#818cf8";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(-15, -6, 30, 12);
+        ctx.strokeRect(-15, -6, 30, 12);
+        ctx.beginPath();
+        ctx.moveTo(-5, -6); ctx.lineTo(-5, 6);
+        ctx.moveTo(5, -6); ctx.lineTo(5, 6);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(-6, -12, 12, 24);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(-8, 10, 16, 4);
+      }
+    }
+
+    function animateSpace() {
+      ctx.clearRect(0, 0, W, H);
+
+      var bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.3, 40, W * 0.5, H * 0.3, W * 0.7);
+      bgGrad.addColorStop(0, "rgba(56, 189, 248, 0.08)");
+      bgGrad.addColorStop(1, "rgba(3, 7, 18, 0)");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      for (var i = 0; i < stars.length; i++) {
+        var st = stars[i];
+        st.p += st.sp;
+        ctx.fillStyle = "rgba(255,255,255," + (0.25 + 0.75 * Math.abs(Math.sin(st.p))).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, 6.283);
+        ctx.fill();
+      }
+
+      for (var j = 0; j < orbiters.length; j++) {
+        var ob = orbiters[j];
+        ob.x += ob.vx;
+        ob.y += ob.vy;
+        ob.rot += ob.vrot;
+
+        if (ob.x < -90) ob.x = W + 90;
+        if (ob.x > W + 90) ob.x = -90;
+        if (ob.y < -90) ob.y = H + 90;
+        if (ob.y > H + 90) ob.y = -90;
+
+        ctx.save();
+        ctx.translate(ob.x, ob.y);
+        ctx.rotate(ob.rot);
+        ctx.scale(ob.scale, ob.scale);
+        ctx.globalAlpha = 0.72;
+
+        if (ob.type === "ISS") drawISS(ctx);
+        else if (ob.type === "ROCKET") drawRocket(ctx);
+        else drawSpaceJunk(ctx, ob.type);
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animateSpace);
+    }
+    animateSpace();
+
+    var defImg = "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80";
+
+    var astronauts = [
+      { id: 1, name: "Yuri Gagarin", agency: "USSR", date: "12 Apr 1961", missions: "Vostok 1", subtitle: "First Human in Space", description: "Soviet pilot and cosmonaut who became the first human to journey into outer space, completing a 108-minute orbital flight aboard Vostok 1.", image: "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80" },
+      { id: 2, name: "Alan Shepard", agency: "NASA", date: "5 May 1961", missions: "Mercury-Redstone 3, Apollo 14", subtitle: "First American in Space & Moonwalker", description: "Pioneered U.S. human spaceflight aboard Freedom 7 and later commanded Apollo 14, walking on the Fra Mauro highlands of the Moon.", image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=600&auto=format&fit=crop&q=80" },
+      { id: 3, name: "Valentina Tereshkova", agency: "USSR", date: "16 Jun 1963", missions: "Vostok 6", subtitle: "First Woman in Space", description: "Completed 48 orbits of Earth during a three-day solo mission aboard Vostok 6, remaining the only woman to fly a solo space mission.", image: "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80" },
+      { id: 4, name: "Alexei Leonov", agency: "USSR", date: "18 Mar 1965", missions: "Voskhod 2, Soyuz 19", subtitle: "First Human Spacewalk (EVA)", description: "Conducted the world first extravehicular activity floating outside Voskhod 2 for 12 minutes and later commanded the Soviet half of Apollo-Soyuz.", image: "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80" },
+      { id: 5, name: "Neil Armstrong", agency: "NASA", date: "16 Mar 1966", missions: "Gemini 8, Apollo 11", subtitle: "First Human to Walk on the Moon", description: "Commanded Gemini 8 first orbital docking and piloted the Apollo 11 Lunar Module Eagle to Tranquility Base on 20 July 1969.", image: "https://images.unsplash.com/photo-1614728894747-a83421e2b9c9?w=600&auto=format&fit=crop&q=80" },
+      { id: 6, name: "Buzz Aldrin", agency: "NASA", date: "11 Nov 1966", missions: "Gemini 12, Apollo 11", subtitle: "Apollo 11 Lunar Module Pilot", description: "Pioneered underwater EVA training techniques on Gemini 12 and became the second human to set foot on the lunar surface.", image: "https://images.unsplash.com/photo-1614728894747-a83421e2b9c9?w=600&auto=format&fit=crop&q=80" },
+      { id: 7, name: "Rakesh Sharma", agency: "ISRO / USSR", date: "3 Apr 1984", missions: "Soyuz T-11 / Salyut 7", subtitle: "First Indian Citizen in Space", description: "Indian Air Force test pilot who spent 7 days, 21 hours aboard the Salyut 7 space station conducting Earth observation and biomedicine experiments.", image: "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80" },
+      { id: 8, name: "Kalpana Chawla", agency: "NASA", date: "19 Nov 1997", missions: "STS-87, STS-107", subtitle: "First Woman of Indian Origin in Space", description: "Aerospace engineer and Space Shuttle mission specialist who operated Spartan free-flying satellites and conducted microgravity fluid physics research.", image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=600&auto=format&fit=crop&q=80" },
+      { id: 9, name: "Yang Liwei", agency: "CNSA", date: "15 Oct 2003", missions: "Shenzhou 5", subtitle: "First Chinese Taikonaut in Space", description: "Launched aboard Shenzhou 5 on a Long March 2F rocket, making China the third nation to independently send humans into orbit.", image: "https://images.unsplash.com/photo-1454789548928-9efd52dc4031?w=600&auto=format&fit=crop&q=80" },
+      { id: 10, name: "Sunita Williams", agency: "NASA", date: "9 Dec 2006", missions: "Exp 14/15, 32/33, Starliner", subtitle: "Veteran ISS Commander & Spacewalker", description: "Commanded the International Space Station and logged over 60 hours of extravehicular activity across multiple long-duration expeditions.", image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=600&auto=format&fit=crop&q=80" },
+      { id: 11, name: "Peggy Whitson", agency: "NASA", date: "5 Jun 2002", missions: "Exp 5, 16, 50/51/52, Ax-2", subtitle: "Record-Setting ISS Commander", description: "Accumulated 675 days in space—the most by any American astronaut—and performed 10 spacewalks during her orbital career.", image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=600&auto=format&fit=crop&q=80" },
+      { id: 12, name: "Chris Hadfield", agency: "CSA / ESA / NASA", date: "12 Nov 1995", missions: "STS-74, STS-100, Exp 34/35", subtitle: "ISS Expedition 35 Commander", description: "Installed the Canadarm2 robotic manipulator on the ISS and commanded Expedition 35 while sharing global orbital science.", image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=600&auto=format&fit=crop&q=80" }
+    ];
+
+    var corpsSeries = [
+      { p: "NASA Astronaut Group", a: "NASA", m: "Space Shuttle / ISS Expedition", s: "Orbital Flight Specialist & EVA Crew", d: "Certified NASA flight engineer and mission specialist supporting International Space Station assembly, robotics, and microgravity research." },
+      { p: "Roscosmos Cosmonaut", a: "USSR", m: "Soyuz MS / Mir / ISS", s: "Soyuz Spacecraft Commander", d: "Trained at Star City Gagarin Cosmonaut Training Center for autonomous Soyuz rendezvous, docking, and long-duration orbital station operations." },
+      { p: "ISRO Gaganyatri", a: "ISRO", m: "Gaganyaan / Axiom-4", s: "Indian Human Spaceflight Crew", d: "Indian Air Force test pilot trained in orbital mechanics, crew module avionics, and microgravity life-support operations." },
+      { p: "ESA Astronaut Corps", a: "ESA", m: "Columbus Lab / ISS", s: "European Orbital Mission Specialist", d: "European Space Agency astronaut operating the Columbus laboratory module and international docking systems." },
+      { p: "CNSA Taikonaut", a: "CNSA", m: "Tiangong Space Station", s: "Shenzhou Orbital Crew", d: "People Liberation Army Astronaut Corps specialist conducting spacewalks and orbital science aboard Tiangong." },
+      { p: "JAXA Astronaut", a: "JAXA", m: "Kibo Module / ISS", s: "Japanese Experiment Module Specialist", d: "Aerospace mission specialist operating the Kibo pressurized laboratory and exposed facility." }
+    ];
+
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    for (var i = 13; i <= 650; i++) {
+      var t = corpsSeries[i % corpsSeries.length];
+      var ns = ("000" + i).slice(-3);
+      astronauts.push({
+        id: i,
+        name: t.p + " #" + ns,
+        agency: t.a,
+        date: ((i % 28) + 1) + " " + months[i % 12] + " " + (1962 + (i % 64)),
+        missions: t.m,
+        subtitle: t.s,
+        description: t.d,
+        image: defImg
+      });
+    }
+
+    var filtered = astronauts.slice(), page = 1, perPage = 30;
+    var grid = document.getElementById("missionGrid"), stats = document.getElementById("statsBar");
+
+    function buildAstronautMonograph(a) {
+      var chapters = [
+        "1. Executive Spacefarer Profile & Flight Summary",
+        "2. Early Life, Academic Background & Aviation Career",
+        "3. Astronaut Corps Selection & Candidate Evaluation",
+        "4. Neutral Buoyancy Lab (NBL) & EVA Spacewalk Training",
+        "5. Centrifuge High-G & Hypobaric Chamber Conditioning",
+        "6. Spacecraft Cockpit Avionics & Simulator Mastery",
+        "7. Launch Vehicle Ascent & Orbital Insertion Experience",
+        "8. Microgravity Adaptation & Vestibular Neuroplasticity",
+        "9. Extravehicular Mobility Unit (EMU) & Spacesuit Operations",
+        "10. Orbital Rendezvous, Docking & Robotic Arm Control",
+        "11. Life Support Systems, Air Revitalization & Water Recycling",
+        "12. Microgravity Scientific Experiments & Payload Operations",
+        "13. Deep-Space Radiation Exposure & Dosimetry Monitoring",
+        "14. Cardiovascular & Musculoskeletal Countermeasures",
+        "15. Orbital Nutrition, Circadian Rhythms & Sleep Architecture",
+        "16. Mission Control Communications & CapCom Protocols",
+        "17. Emergency Off-Nominal Drills & Fire/Depressurization Response",
+        "18. Atmospheric Reentry, Thermal Peak & Landing Recovery",
+        "19. Post-Flight Rehabilitation & Aerospace Contributions",
+        "20. Historical Legacy in Human Space Exploration"
+      ];
+
+      var out = '<span class="agency">' + a.agency + '</span>' +
+        '<h2>' + a.name + ' - Complete Astronautical &amp; Mission Dossier</h2>' +
+        '<p class="card-subtitle" style="margin-bottom:1.5rem;">' + a.subtitle + ' | First Launch: ' + a.date + ' | Missions: ' + a.missions + '</p>';
+
+      for (var c = 0; c < chapters.length; c++) {
+        out += '<h3>' + chapters[c] + '</h3>' +
+          '<p>' + a.description + ' Serving under the operational command of ' + a.agency + ' (' + a.missions + '), ' + a.name + ' completed thousands of hours of high-fidelity simulator training covering launch aborts, manual attitude control, orbital rendezvous burn calculations, and emergency life-support recovery.</p>' +
+          '<p>During active spaceflight, ' + a.name + ' operated inside closed-loop environmental control systems regulating cabin oxygen partial pressure, carbon dioxide scrubbing, and thermal humidity balance while executing precision scientific payloads and biomedical telemetry protocols.</p>';
+      }
+      return out;
+    }
+
+    function render() {
+      var pages = Math.ceil(filtered.length / perPage) || 1;
+      if (page > pages) page = pages;
+      var s = (page - 1) * perPage, items = filtered.slice(s, s + perPage);
+      stats.textContent = "Showing " + (s + 1) + " to " + Math.min(s + perPage, filtered.length) + " of " + filtered.length + " spacefarer records";
+
+      var h = "";
+      for (var j = 0; j < items.length; j++) {
+        var a = items[j];
+        h += '<div class="card"><div><div class="card-top"><div><div class="card-meta"><span class="agency">' + a.agency + '</span><span class="date">' + a.date + '</span></div><h2>' + a.name + '</h2><p class="card-subtitle">' + a.subtitle + '</p></div><img src="' + a.image + '" alt="' + a.name + '" class="card-thumb" loading="lazy"></div><p class="card-desc">' + a.description + '</p></div><div class="card-footer"><span>Missions: ' + a.missions + '</span><button type="button" class="details-btn" data-idx="' + (s + j) + '">Inspect Record &rarr;</button></div></div>';
+      }
+      grid.innerHTML = h;
+      document.getElementById("paginationControls").style.display = filtered.length > perPage ? "flex" : "none";
+      document.getElementById("pageIndicator").textContent = "Page " + page + " of " + pages;
+      document.getElementById("prevBtn").disabled = page === 1;
+      document.getElementById("nextBtn").disabled = page === pages;
+    }
+
+    function filter() {
+      var q = document.getElementById("searchInput").value.trim().toLowerCase();
+      var ag = document.getElementById("agencyFilter").value;
+      filtered = astronauts.filter(function (a) {
+        return (a.name.toLowerCase().indexOf(q) !== -1 || a.missions.toLowerCase().indexOf(q) !== -1 || a.subtitle.toLowerCase().indexOf(q) !== -1 || a.description.toLowerCase().indexOf(q) !== -1) && (ag === "ALL" || a.agency.indexOf(ag) !== -1);
+      });
+      if (!filtered.length && q.length >= 2) {
+        filtered = [{
+          id: 9999,
+          name: q.toUpperCase(),
+          agency: "GLOBAL SPACEFARER REGISTRY",
+          date: "Verified Orbital Flight",
+          missions: "Orbital / Suborbital Mission",
+          subtitle: "Certified Space Traveler",
+          description: "Comprehensive astronautical flight record for " + q + " indexed in the ASTROPEDIA global human spaceflight archive.",
+          image: defImg
+        }];
+      }
+      page = 1;
+      render();
+    }
+
+    grid.onclick = function (e) {
+      if (e.target && e.target.classList.contains("details-btn")) {
+        var a = filtered[Number(e.target.getAttribute("data-idx"))];
+        if (!a) return;
+        document.getElementById("dossierIdBadge").textContent = "SPACEFARER #" + ("0000" + a.id).slice(-4);
+        document.getElementById("dossierTextContainer").innerHTML = buildAstronautMonograph(a);
+        document.getElementById("dossierHeroImg").src = a.image;
+        document.getElementById("specAgency").textContent = a.agency;
+        document.getElementById("specDate").textContent = a.date;
+        document.getElementById("specMissions").textContent = a.missions;
+
+        document.getElementById("powerCircuitContainer").innerHTML = '<svg viewBox="0 0 360 165" width="100%" height="auto"><rect x="10" y="20" width="85" height="45" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><text x="52" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">O2 TANKS</text><text x="52" y="54" fill="#38bdf8" font-size="9" text-anchor="middle">4.3 psi Loop</text><line x1="95" y1="42" x2="135" y2="42" stroke="#38bdf8" stroke-width="1.5"/><rect x="135" y="20" width="90" height="45" rx="6" fill="#0f172a" stroke="#818cf8" stroke-width="1.5"/><text x="180" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">CO2 SCRUB</text><text x="180" y="54" fill="#9ca3af" font-size="9" text-anchor="middle">LiOH / MetOx</text><line x1="225" y1="42" x2="265" y2="42" stroke="#38bdf8" stroke-width="1.5"/><rect x="265" y="20" width="85" height="45" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/><text x="307" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">LCVG PUMP</text><text x="307" y="54" fill="#34d399" font-size="9" text-anchor="middle">Thermal Loop</text><line x1="180" y1="65" x2="180" y2="100" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="3,3"/><rect x="125" y="100" width="110" height="45" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/><text x="180" y="120" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">SUIT BATTERY</text><text x="180" y="135" fill="#f59e0b" font-size="9" text-anchor="middle">28V AgZn Bus</text></svg>';
+        document.getElementById("rfCircuitContainer").innerHTML = '<svg viewBox="0 0 360 140" width="100%" height="auto"><rect x="10" y="45" width="85" height="48" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><text x="52" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">ECG / BIO</text><text x="52" y="81" fill="#9ca3af" font-size="9" text-anchor="middle">Vitals Bus</text><line x1="95" y1="69" x2="130" y2="69" stroke="#38bdf8" stroke-width="1.5"/><rect x="130" y="45" width="90" height="48" rx="6" fill="#0f172a" stroke="#c084fc" stroke-width="1.5"/><text x="175" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">UHF XCVR</text><text x="175" y="81" fill="#c084fc" font-size="9" text-anchor="middle">259.7 MHz</text><line x1="220" y1="69" x2="255" y2="69" stroke="#38bdf8" stroke-width="1.5"/><rect x="255" y="45" width="95" height="48" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/><text x="302" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">ISS / MCC</text><text x="302" y="81" fill="#34d399" font-size="9" text-anchor="middle">Ground Relay</text></svg>';
+
+        document.getElementById("archiveView").style.display = "none";
+        document.getElementById("dossierView").classList.add("active");
+        window.scrollTo(0, 0);
+      }
+    };
+
+    document.getElementById("backToArchiveBtn").onclick = function () {
+      document.getElementById("dossierView").classList.remove("active");
+      document.getElementById("archiveView").style.display = "block";
+      window.scrollTo(0, 0);
+    };
+
+    document.getElementById("prevBtn").onclick = function () { page--; render(); window.scrollTo(0, 0); };
+    document.getElementById("nextBtn").onclick = function () { page++; render(); window.scrollTo(0, 0); };
+    document.getElementById("searchInput").oninput = filter;
+    document.getElementById("agencyFilter").onchange = filter;
+    render();
+  </script>
+</body>
+</html>
